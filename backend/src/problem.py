@@ -465,14 +465,24 @@ class Problem:
         """
         left = to_raw_latex(expr)
 
-        target = Symbol('target')
-        eqs = [Eq(target, self._eval_str_expr(expr))]
+        target_expr = self._eval_str_expr(expr)
+        cond_eqs = []
         for i in self.cond_ids:
-            eqs.extend(self.math_objs[i].eqs)  # type: ignore
-        symbols = [target] + [self.math_objs[i].sp_symbol for i in self.symbol_names]  # type: ignore
-        solutions = solve(eqs, symbols, dict=True)
+            for eq in self.math_objs[i].eqs:  # type: ignore
+                if eq == False:
+                    return []
+                if eq != True:
+                    cond_eqs.append(eq)
 
         # 关于 ``sqrtdenest``：https://github.com/zhdbk3/GeometryCalculator/issues/5
-        result = set(simplify(sqrtdenest(s[target])) for s in solutions)
+        if not cond_eqs:
+            result = {simplify(sqrtdenest(target_expr))}
+        else:
+            symbols = [self.math_objs[i].sp_symbol for i in self.symbol_names]  # type: ignore
+            if not symbols:
+                return []
+            solutions = solve(cond_eqs, symbols, dict=True)
+            result = {simplify(sqrtdenest(target_expr.subs(s))) for s in solutions}
+
         result = [f'{left} = {latex(i)}' for i in result]
         return result
